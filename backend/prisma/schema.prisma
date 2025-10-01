@@ -1,0 +1,157 @@
+// prisma/schema.prisma
+
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+enum Role {
+    ADMIN
+    PRINCIPAL
+    TEACHER
+    PARENT
+    STUDENT
+}
+
+enum AbsenceType {
+    EXCUSED
+    UNEXCUSED
+}
+
+model User {
+    id        Int    @id @default(autoincrement())
+    email     String @unique
+    password  String
+    firstName String
+    lastName  String
+    role      Role
+
+    // Relation back to School as a regular user
+    school   School? @relation("SchoolUsers", fields: [schoolId], references: [id])
+    schoolId Int?
+
+    // Relation back to School as a principal
+    principalOf School? @relation("SchoolPrincipal")
+
+    taughtAssignments  TeachingAssignment[] @relation("TeacherAssignments")
+    gradesGiven        Grade[]              @relation("TeacherGrades")
+    absencesMarked     Absence[]            @relation("TeacherAbsences")
+    parentLinks        ParentLink[]         @relation("ParentLinks")
+    studentEnrollments Enrollment[]         @relation("StudentEnrollments")
+    gradesReceived     Grade[]              @relation("StudentGrades")
+    absencesReceived   Absence[]            @relation("StudentAbsences")
+
+    createdAt  DateTime     @default(now())
+    updatedAt  DateTime     @updatedAt
+    ParentLink ParentLink[]
+}
+
+model School {
+    id      Int    @id @default(autoincrement())
+    name    String
+    address String
+
+    // Relation to principal
+    principal   User? @relation("SchoolPrincipal", fields: [principalId], references: [id])
+    principalId Int?  @unique
+
+    // Regular users in the school
+    users User[] @relation("SchoolUsers")
+
+    classes  Class[]
+    subjects Subject[]
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+}
+
+model Class {
+    id           Int                  @id @default(autoincrement())
+    name         String
+    gradeLevel   Int
+    academicYear String
+    school       School               @relation(fields: [schoolId], references: [id])
+    schoolId     Int
+    enrollments  Enrollment[]
+    assignments  TeachingAssignment[]
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+}
+
+model Subject {
+    id          Int                  @id @default(autoincrement())
+    name        String
+    school      School               @relation(fields: [schoolId], references: [id])
+    schoolId    Int
+    grades      Grade[]
+    absences    Absence[]
+    assignments TeachingAssignment[]
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+}
+
+model Enrollment {
+    id        Int   @id @default(autoincrement())
+    student   User  @relation("StudentEnrollments", fields: [studentId], references: [id])
+    studentId Int
+    class     Class @relation(fields: [classId], references: [id])
+    classId   Int
+
+    createdAt DateTime @default(now())
+}
+
+model TeachingAssignment {
+    id        Int     @id @default(autoincrement())
+    teacher   User    @relation("TeacherAssignments", fields: [teacherId], references: [id])
+    teacherId Int
+    subject   Subject @relation(fields: [subjectId], references: [id])
+    subjectId Int
+    class     Class   @relation(fields: [classId], references: [id])
+    classId   Int
+
+    createdAt DateTime @default(now())
+}
+
+model ParentLink {
+    id        Int  @id @default(autoincrement())
+    parent    User @relation("ParentLinks", fields: [parentId], references: [id])
+    parentId  Int
+    student   User @relation(fields: [studentId], references: [id])
+    studentId Int
+
+    createdAt DateTime @default(now())
+}
+
+model Grade {
+    id        Int      @id @default(autoincrement())
+    student   User     @relation("StudentGrades", fields: [studentId], references: [id])
+    studentId Int
+    subject   Subject  @relation(fields: [subjectId], references: [id])
+    subjectId Int
+    teacher   User     @relation("TeacherGrades", fields: [teacherId], references: [id])
+    teacherId Int
+    value     Int
+    date      DateTime @default(now())
+
+    createdAt DateTime @default(now())
+}
+
+model Absence {
+    id        Int         @id @default(autoincrement())
+    student   User        @relation("StudentAbsences", fields: [studentId], references: [id])
+    studentId Int
+    subject   Subject     @relation(fields: [subjectId], references: [id])
+    subjectId Int
+    teacher   User        @relation("TeacherAbsences", fields: [teacherId], references: [id])
+    teacherId Int
+    type      AbsenceType
+    date      DateTime    @default(now())
+
+    createdAt DateTime @default(now())
+}
